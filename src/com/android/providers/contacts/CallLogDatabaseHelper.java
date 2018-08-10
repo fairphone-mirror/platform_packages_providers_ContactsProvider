@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2015 The Android Open Source Project
+ * Copyright (C) 2018 Fairphone B.V.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -80,6 +81,9 @@ public class CallLogDatabaseHelper {
 
         /** Prop name used in the contacts DB.*/
         String CALL_LOG_LAST_SYNCED_LEGACY = "call_log_last_synced";
+
+        /** Column name used in CALLS_LEGACY table.*/
+        String DURATION_TYPE_LEGACY = "duration_type";
     }
 
     private final class OpenHelper extends SQLiteOpenHelper {
@@ -292,6 +296,16 @@ public class CallLogDatabaseHelper {
                         cv.clear();
 
                         DatabaseUtils.cursorRowToContentValues(source, cv);
+
+                        /*
+                         * CALLS_LEGACY might include column `duration_type` if the profile
+                         * was used with Android 5.
+                         * Prevent an exception caused by the unknown column by removing
+                         * it before insertion into the new table.
+                         */
+                        if (cv.containsKey(LegacyConstants.DURATION_TYPE_LEGACY)) {
+                            cv.remove(LegacyConstants.DURATION_TYPE_LEGACY);
+                        }
 
                         calllog.insertOrThrow(Tables.CALLS, null, cv);
                     }
