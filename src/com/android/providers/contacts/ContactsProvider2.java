@@ -1475,7 +1475,7 @@ public class ContactsProvider2 extends AbstractContactsProvider
     private boolean mMetadataSyncEnabled;
 
     private final String defaultNumberData4 = "+31207884400";
-    private final String defaultNumberData1 = "20 788 4400";
+    private final String defaultNumberData1 = "+31 20 788 4400";
     private final String defaultNumber = "+31207884400";
     private final String defaultName = "customer support line";
     private final String CARRIER_CONFIG_KEY_CUSTOMER_SUPPORT_LINE = "customer_support_line_number";
