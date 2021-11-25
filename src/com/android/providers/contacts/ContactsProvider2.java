@@ -1481,6 +1481,7 @@ public class ContactsProvider2 extends AbstractContactsProvider
     private final String defaultNumberData1 = "+31 20 788 4400";
     private final String defaultNumber = "+31207884400";
     private final String defaultName = "customer support line";
+    private final String defaultWebSite = "https://support.fairphone.com/hc/en-us";
     private final String CARRIER_CONFIG_KEY_CUSTOMER_SUPPORT_LINE = "customer_support_line_number";
     private final String CUSTOMER_SUPPORT_LINE= "persist.sys.customer";
     private boolean checkCustomerLine = false;
@@ -1736,6 +1737,24 @@ public class ContactsProvider2 extends AbstractContactsProvider
                 // 向联系人电话号码URI添加电话号码
                 insert(ContactsContract.Data.CONTENT_URI, values);
                 values.clear();
+
+                values.put(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
+                // 内容类型
+                values.put(ContactsContract.Data.MIMETYPE, ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE);
+                // WebSite
+                values.put(ContactsContract.CommonDataKinds.Website.TYPE, ContactsContract.CommonDataKinds.Website.TYPE_WORK);
+
+                values.put(ContactsContract.CommonDataKinds.Website.URL, defaultWebSite);
+
+                // 向联系人URI添加Website
+                insert(ContactsContract.Data.CONTENT_URI, values);
+                values.clear();
+
+
+
+
+
+
             }catch(Exception e){
                 e.printStackTrace();
                 return false;
