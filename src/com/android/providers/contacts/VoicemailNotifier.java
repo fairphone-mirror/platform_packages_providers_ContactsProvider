@@ -9,6 +9,7 @@ import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Binder;
 import android.provider.VoicemailContract;
+import android.telecom.TelecomManager;
 import android.util.ArraySet;
 import android.util.Log;
 
@@ -134,12 +135,39 @@ public class VoicemailNotifier {
     private List<ComponentName> getBroadcastReceiverComponents(String intentAction, Uri uri) {
         Intent intent = new Intent(intentAction, uri);
         List<ComponentName> receiverComponents = new ArrayList<ComponentName>();
+        //Modify begin by renjie.zhang FPS-2187 2025/5/24
+        TelecomManager mTelecomManager = (TelecomManager)mContext.getSystemService(Context.TELECOM_SERVICE);
+        String defaultDialer = mTelecomManager != null ? mTelecomManager.getDefaultDialerPackage() : null;
+        Log.i(TAG, "defaultDialer packageName: " + defaultDialer);
+
+        boolean foundDefaultDialer = false;
+        ComponentName defaultComponent = null;
+
         // For broadcast receivers ResolveInfo.activityInfo is the one that is populated.
         for (ResolveInfo resolveInfo :
                 mContext.getPackageManager().queryBroadcastReceivers(intent, 0)) {
             ActivityInfo activityInfo = resolveInfo.activityInfo;
-            receiverComponents.add(new ComponentName(activityInfo.packageName, activityInfo.name));
+            ComponentName component = new ComponentName(activityInfo.packageName,
+                    activityInfo.name);
+
+            if (defaultDialer != null && defaultDialer.equals(component.getPackageName())) {
+                foundDefaultDialer = true;
+                defaultComponent = component;
+                break;
+
+            }
+            receiverComponents.add(component);
         }
-        return receiverComponents;
+
+        if (foundDefaultDialer) {
+            Log.i(TAG, "foundDefaultDialer return...");
+            List<ComponentName> result = new ArrayList<ComponentName>(1);
+            result.add(defaultComponent);
+            return result;
+        } else {
+            return receiverComponents;
+        }
+        //Modify end by renjie.zhang FPS-2187 2025/5/24
     }
+
 }
