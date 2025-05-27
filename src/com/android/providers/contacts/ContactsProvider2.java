@@ -76,11 +76,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.ParcelFileDescriptor;
 import android.os.ParcelFileDescriptor.AutoCloseInputStream;
-import android.os.PersistableBundle;
 import android.os.RemoteException;
 import android.os.StrictMode;
 import android.os.SystemClock;
-import android.os.SystemProperties;
 import android.os.UserHandle;
 import android.preference.PreferenceManager;
 import android.provider.BaseColumns;
@@ -129,7 +127,6 @@ import android.provider.SyncStateContract;
 import android.sysprop.ContactsProperties;
 import android.telecom.PhoneAccountHandle;
 import android.telecom.TelecomManager;
-import android.telephony.CarrierConfigManager;
 import android.telephony.PhoneNumberUtils;
 import android.telephony.SubscriptionManager;
 import android.telephony.TelephonyManager;
@@ -1535,15 +1532,6 @@ public class ContactsProvider2 extends AbstractContactsProvider
     private int mFastScrollingIndexCacheMissCount;
     private long mTotalTimeFastScrollingIndexGenerate;
 
-    private final String defaultNumberData4 = "+31207884400";
-    private final String defaultNumberData1 = "+31 20 788 4400";
-    private final String defaultNumber = "+31207884400";
-    private final String defaultName = "customer support line";
-    private final String defaultWebSite = "https://support.fairphone.com/hc/en-us";
-    private final String CARRIER_CONFIG_KEY_CUSTOMER_SUPPORT_LINE = "customer_support_line_number";
-    private final String CUSTOMER_SUPPORT_LINE = "persist.sys.customer";
-    private boolean checkCustomerLine = false;
-
     // Enterprise members
     private EnterprisePolicyGuard mEnterprisePolicyGuard;
 
@@ -1680,178 +1668,6 @@ public class ContactsProvider2 extends AbstractContactsProvider
 
         ContactsPackageMonitor.start(getContext());
 
-        if (!checkCustomerLine) customerAddContact(defaultName, defaultNumber);
-
-        return true;
-    }
-
-    private Bundle getCarrierConfig(Context context) {
-        Bundle bundle = new Bundle();
-        try {
-            CarrierConfigManager carrierConfigManager =
-                    (CarrierConfigManager) context.getSystemService(Context.CARRIER_CONFIG_SERVICE);
-            PersistableBundle config = carrierConfigManager.getConfig();
-            bundle.putAll(config);
-        } catch (Exception e) {
-            Log.d(TAG, "getCustomerCarrierConfig error = " + e.getMessage());
-        }
-        return bundle;
-    }
-
-    private boolean getDefaultNumber(Bundle bundle) {
-        if (bundle != null) {
-            String bookmarks_customer_line =
-                    bundle.getString(CARRIER_CONFIG_KEY_CUSTOMER_SUPPORT_LINE);
-            Log.d(TAG, "carrier config customer support line =  " + bookmarks_customer_line);
-            if (!TextUtils.isEmpty(bookmarks_customer_line)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    private void customerAddContact(String name, String phoneNumber) {
-        checkCustomerLine = true;
-        if (getDefaultNumber(getCarrierConfig(getContext()))) {
-            if (!SystemProperties.getBoolean(CUSTOMER_SUPPORT_LINE, false)
-                    && !checkCustomerSupport()) {
-                insertCustomerSupport(name, phoneNumber);
-            }
-        } else {
-            if (checkCustomerSupport()) {
-                deleteCustomerSupport();
-            }
-        }
-    }
-
-    private boolean checkCustomerSupport() {
-        boolean checkCustomerSupport = true;
-
-        StringBuilder sb = new StringBuilder();
-        sb.append(ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER + " like ");
-        DatabaseUtils.appendEscapedSQLString(sb, defaultNumber);
-        String selection = sb.toString();
-
-        Cursor cursor = null;
-        try {
-            cursor = query(ContactsContract.Data.CONTENT_URI, null, selection, null, null);
-            if (cursor != null && cursor.moveToNext()) {
-                Log.d(TAG, "checkCustomerSupport cursor TRUE ");
-                checkCustomerSupport = true;
-            } else {
-                Log.d(TAG, "checkCustomerSupport cursor FALSE ");
-                checkCustomerSupport = false;
-            }
-        } catch (Exception ex) {
-            ex.printStackTrace();
-            checkCustomerSupport = false;
-            Log.d(TAG, "checkCustomerSupport false ex " + ex);
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
-        }
-        Log.d(TAG, "checkCustomerSupport checkCustomerSupport = " + checkCustomerSupport);
-        return checkCustomerSupport;
-    }
-
-    private boolean deleteCustomerSupport() {
-        boolean checkCustomerSupport = true;
-
-        StringBuilder sb = new StringBuilder();
-        sb.append(ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER + " like ");
-        DatabaseUtils.appendEscapedSQLString(sb, defaultNumber);
-        String selection = sb.toString();
-
-        List<String> deleteRawContactId = new ArrayList<String>();
-        String[] projection = {ContactsContract.Data.RAW_CONTACT_ID};
-        Cursor cursor = null;
-        try {
-            cursor = query(ContactsContract.Data.CONTENT_URI, projection, selection, null, null);
-            if (cursor != null) {
-                while (cursor.moveToNext()) {
-                    String rawContactId =
-                            cursor.getString(
-                                    cursor.getColumnIndex(ContactsContract.Data.RAW_CONTACT_ID));
-                    Log.d(TAG, "deleteCustomerSupport rawContactId " + rawContactId);
-                    deleteRawContactId.add(rawContactId);
-                }
-                if (deleteRawContactId != null && deleteRawContactId.size() > 0) {
-                    checkCustomerSupport = true;
-                }
-            }
-        } catch (Exception ex) {
-            ex.printStackTrace();
-            checkCustomerSupport = false;
-            Log.d(TAG, "deleteCustomerSupport false ex " + ex);
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
-        }
-
-        try {
-            if (checkCustomerSupport && deleteRawContactId != null) {
-                for (int i = 0; i < deleteRawContactId.size(); i++) {
-                    int codeData = delete(ContactsContract.Data.CONTENT_URI,ContactsContract.Data.RAW_CONTACT_ID + "=" + deleteRawContactId.get(i), null);
-                    int codeDataRaw = delete(ContactsContract.RawContacts.CONTENT_URI,ContactsContract.Data.CONTACT_ID + "=" + deleteRawContactId.get(i), null);
-                    Log.d(TAG, "deleteCustomerSupport codeData = " + codeData + " ; codeDataRaw = " + codeDataRaw);
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            Log.d(TAG, "deleteCustomerSupport false e " + e);
-        }
-
-        return checkCustomerSupport;
-    }
-
-    private boolean insertCustomerSupport(String name, String phoneNumber) {
-        Log.d(TAG, "insetCustomerSupport name =  " + name + " ; phoneNumber = " + phoneNumber);
-        try {
-            ContentValues values = new ContentValues();
-
-            Uri rawContactUri = insert(ContactsContract.RawContacts.CONTENT_URI, values);
-            long rawContactId = ContentUris.parseId(rawContactUri);
-            values.clear();
-
-            values.put(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-            values.put(
-                    ContactsContract.Data.MIMETYPE,
-                    ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE);
-            values.put(ContactsContract.CommonDataKinds.StructuredName.GIVEN_NAME, name);
-            insert(ContactsContract.Data.CONTENT_URI, values);
-            values.clear();
-
-            values.put(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-            values.put(
-                    ContactsContract.Data.MIMETYPE,
-                    ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE);
-            values.put(ContactsContract.CommonDataKinds.Phone.NUMBER, defaultNumberData1);
-            values.put(
-                    ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER, defaultNumberData4);
-            values.put(
-                    ContactsContract.CommonDataKinds.Phone.TYPE,
-                    ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE);
-            insert(ContactsContract.Data.CONTENT_URI, values);
-            values.clear();
-
-            values.put(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-            values.put(
-                    ContactsContract.Data.MIMETYPE,
-                    ContactsContract.CommonDataKinds.Website.CONTENT_ITEM_TYPE);
-            values.put(
-                    ContactsContract.CommonDataKinds.Website.TYPE,
-                    ContactsContract.CommonDataKinds.Website.TYPE_WORK);
-            values.put(ContactsContract.CommonDataKinds.Website.URL, defaultWebSite);
-            insert(ContactsContract.Data.CONTENT_URI, values);
-            values.clear();
-        } catch (Exception e) {
-            e.printStackTrace();
-            return false;
-        }
-
-        SystemProperties.set(CUSTOMER_SUPPORT_LINE, "true");
         return true;
     }
 
